@@ -2,7 +2,8 @@ import { RevenueConfig } from "../models/revenueConfig.model.js";
 import { REVENUE_DEFAULTS, getRevenueConfig, setRevenueConfig } from "../utils/revenueCache.js";
 
 const NODES = Object.keys(REVENUE_DEFAULTS.nodeCommissionPct);
-const SPLIT_KEYS = ["affiliate", "platform", "merchant", "rider"];
+const SPLIT_KEYS = ["affiliate", "platform", "merchant", "rider", "stateWelfare", "platformReserve"];
+const OPTIONAL_SPLIT_KEYS = ["stateWelfare", "platformReserve"];
 const FIELDS = ["nodeCommissionPct", "level2CommissionPct", "wholesaleCommissionPct", "platformFeePct", "deliveryFeeKobo", "ratePrecedence", "splitReferred", "splitOrganic", "subscription"];
 
 const isPct = (n, max) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= max;
@@ -43,7 +44,7 @@ export function validateRevenueInput(input) {
     out[key] = {};
     let total = 0;
     for (const part of SPLIT_KEYS) {
-      const value = Number(split[part]);
+      const value = Number(split[part] ?? (OPTIONAL_SPLIT_KEYS.includes(part) ? 0 : NaN));
       if (!isPct(value, 100)) errors.push(`${key}.${part} must be between 0 and 100`);
       out[key][part] = value;
       total += value;

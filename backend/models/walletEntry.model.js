@@ -2,8 +2,9 @@ import mongoose from "mongoose";
 
 export const WALLET_KINDS = [
   "MERCHANT_SALE", "SERVICE_PAYOUT", "RIDER_EARNING", "AFFILIATE_COMMISSION", "PLATFORM_REVENUE", "UNASSIGNED_RIDER_SHARE",
-  "WITHDRAWAL_HOLD", "WITHDRAWAL_RELEASE", "SUBSCRIPTION_PAYMENT", "REFUND_REVERSAL",
+  "WITHDRAWAL_HOLD", "WITHDRAWAL_RELEASE", "SUBSCRIPTION_PAYMENT", "REFUND_REVERSAL", "STATE_WELFARE", "PLATFORM_RESERVE",
 ];
+export const WELFARE_STATES = ["Ado bayero mall", "Tafawa balewa refinery", "Sardauna market"];
 
 /**
  * Append-only wallet ledger. A user's balance = SUM(amountKobo) of their rows.
@@ -14,6 +15,7 @@ const walletEntrySchema = new mongoose.Schema(
   {
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true }, // null = platform
     kind: { type: String, enum: WALLET_KINDS, required: true },
+    accountState: { type: String, enum: [...WELFARE_STATES, null], default: null, index: true },
     amountKobo: { type: Number, required: true, validate: { validator: Number.isInteger, message: "amountKobo must be an integer" } },
     orderId: { type: mongoose.Schema.Types.ObjectId, ref: "Order", default: null, index: true },
     fulfillmentGroupId: { type: mongoose.Schema.Types.ObjectId, ref: "FulfillmentGroup", default: null },

@@ -5,6 +5,8 @@ import { Order } from "../models/order.model.js";
 import { Store } from "../models/store.model.js";
 import { WaiverQuota } from "../models/waiverQuota.model.js";
 import { ServiceOffering } from "../models/serviceOffering.model.js";
+import { WalletEntry } from "../models/walletEntry.model.js";
+import { MARKET_NODES } from "../policy/pricing.v1.js";
 
 const REVENUE_STATUSES = ["PAID", "CONFIRMED", "PROCESSING", "DISPATCHED", "DELIVERED"];
 
@@ -163,5 +165,26 @@ export const updateNode = async (req, res) => {
   } catch (error) {
     console.error("[updateNode]", error);
     res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+export const getRegionWelfare = async (req, res) => {
+  try {
+    const isCoordinator = req.userRole === "developer_coordinator";
+    const nodeKey = isCoordinator ? req.userState : req.query.node;
+    if (!nodeKey || !MARKET_NODES.includes(nodeKey)) {
+      return res.status(400).json({ success: false, message: "A specific commercial node is required" });
+    }
+    const [row] = await WalletEntry.aggregate([
+      { $match: { kind: "STATE_WELFARE", accountState: nodeKey } },
+      { $group: { _id: null, balanceKobo: { $sum: "$amountKobo" }, entries: { $sum: 1 } } },
+    ]);
+    res.json({
+      success: true,
+      data: { state: nodeKey, balanceKobo: row?.balanceKobo || 0, entries: row?.entries || 0 },
+    });
+  } catch (error) {
+    console.error("[getRegionWelfare]", error);
+    res.status(500).json({ success: false, message: "Could not load the welfare balance" });
   }
 };

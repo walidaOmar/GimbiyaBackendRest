@@ -11,7 +11,7 @@ import { creditEntitlements } from "./walletService.js";
  */
 export async function releaseGroup(group, { session, actorId }) {
   const s = group.settlement || {};
-  const order = await Order.findById(group.orderId).session(session).select("affiliateId");
+  const order = await Order.findById(group.orderId).session(session).select("affiliateId assignedState");
 
   group.status = "DELIVERED";
   group.escrowStatus = "RELEASED";
@@ -26,8 +26,10 @@ export async function releaseGroup(group, { session, actorId }) {
       riderKobo: s.riderKobo || 0,
       affiliateKobo: s.affiliateKobo || 0,
       platformKobo: s.platformKobo || 0,
+      stateWelfareKobo: s.stateWelfareKobo || 0,
+      reserveKobo: s.reserveKobo || 0,
     },
-    { affiliateId: order?.affiliateId || null, riderId: group.riderId || null }
+    { affiliateId: order?.affiliateId || null, riderId: group.riderId || null, accountState: order?.assignedState || null }
   );
   await creditEntitlements(rows, { orderId: group.orderId, fulfillmentGroupId: group._id }, session);
 

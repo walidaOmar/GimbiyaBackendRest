@@ -13,6 +13,7 @@ export async function creditEntitlements(rows, { orderId, fulfillmentGroupId }, 
   const docs = rows.map((r) => ({
     userId: r.account === "PLATFORM" ? null : r.userId,
     kind: r.kind,
+    accountState: r.accountState || null,
     amountKobo: r.amountKobo,
     orderId,
     fulfillmentGroupId,

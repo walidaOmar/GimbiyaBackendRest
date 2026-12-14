@@ -174,7 +174,11 @@ export const rejectWithdrawal = async (req, res) => {
 // Platform revenue totals for HQ.
 export const platformSummary = async (req, res) => {
   try {
-    const rows = await WalletEntry.aggregate([{ $match: { userId: null } }, { $group: { _id: "$kind", totalKobo: { $sum: "$amountKobo" }, count: { $sum: 1 } } }]);
+    const rows = await WalletEntry.aggregate([
+      { $match: { userId: null } },
+      { $group: { _id: { kind: "$kind", accountState: "$accountState" }, totalKobo: { $sum: "$amountKobo" }, count: { $sum: 1 } } },
+      { $project: { _id: "$_id.kind", accountState: "$_id.accountState", totalKobo: 1, count: 1 } },
+    ]);
     res.json({ success: true, data: rows });
   } catch (error) {
     res.status(500).json({ success: false, message: "Could not load the summary" });

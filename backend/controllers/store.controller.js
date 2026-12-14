@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import bcryptjs from "bcryptjs";
 import crypto from "crypto";
 import { Store } from "../models/store.model.js";
+import { canViewFullStore, publicStoreView, canListStaff, staffStateFilter } from "../policy/storeAccess.v1.js";
 import { Branch } from "../models/branch.model.js";
 import { User } from "../models/user.model.js";
 import { StoreOnboardingRequest } from "../models/storeOnboardingRequest.model.js";
@@ -71,6 +72,10 @@ export const getStoreById = async (req, res) => {
     ]);
 
     if (!store) return res.status(404).json({ success: false, message: "Store not found" });
+
+    if (!canViewFullStore(req.user, store)) {
+      return res.status(200).json({ success: true, store: publicStoreView(store), branches: [] });
+    }
 
     res.status(200).json({ success: true, store, branches });
   } catch (error) {
@@ -556,20 +561,24 @@ export const updateBranch = async (req, res) => {
 
 export const getAvailableStaff = async (req, res) => {
   try {
+    if (!canListStaff(req.user)) {
+      return res.status(403).json({ success: false, message: "Access denied. Restricted to HQ and coordinators." });
+    }
     const { role, state } = req.query;
     if (!role || !["manager", "stock_manager", "delivery"].includes(role)) {
       return res.status(400).json({ success: false, message: "role must be manager, stock_manager, or delivery" });
     }
 
     const filter = { role, isActive: true };
-    if (state) filter.assignedState = state;
+    const stateFilter = staffStateFilter(req.user, state);
+    if (stateFilter) filter.assignedState = stateFilter;
 
     const staff = await User.find(filter)
       .select("name email phone assignedState")
       .sort({ name: 1 })
       .lean();
 
-    res.status(200).json({ success: true, staff });
+    res.status(200).json({ success: true, count: staff.length, staff });
   } catch (error) {
     console.error("[getAvailableStaff]", error);
     res.status(500).json({ success: false, message: error.message });

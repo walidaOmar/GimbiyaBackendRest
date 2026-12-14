@@ -6,9 +6,11 @@
  *   listedPrice   = round(base x (1 + rate/100))                  (decision D25, treated as locked)
  *   commissionPool = (listedPrice - base) x quantity
  *   platformFee   = round(1.5% x (product subtotal + service subtotal)), paid by the customer on top
- *   pool split    = referred 50/20/20/10, organic 0/30/60/10  (affiliate/platform/merchant/rider)
+ *   pool split    = referred 40/30/10/10/5/5, organic 0/30/60/10 (affiliate/platform/merchant/rider/state welfare/reserve)
  *   customerTotal = product subtotal + service subtotal + platformFee + delivery fees
  */
+
+export const MARKET_NODES = ["Ado bayero mall", "Tafawa balewa refinery", "Sardauna market"];
 
 export const B2B_TIERS = ["wholesale", "manufacturing"];
 export const DEFAULT_PRECEDENCE = ["wholesale", "level2", "node"]; // decision D26: HQ can change this
@@ -111,12 +113,15 @@ export function buildOrderBreakdown({ config, productLines, serviceLines = [], a
 
   groups.forEach((group, i) => {
     group.feeKobo = fees[i];
-    const split = splitByPercent(group.poolKobo, shares);
+    const remainderTo = Number(shares.platformReserve) > 0 ? "platformReserve" : "platform";
+    const split = splitByPercent(group.poolKobo, shares, remainderTo);
     if (!affiliateId) { split.platform += split.affiliate; split.affiliate = 0; } // nobody to pay: platform keeps it
     group.split = split;
     group.merchantKobo = group.baseKobo + split.merchant + group.serviceKobo; // service providers receive the service price in full
     group.riderKobo = split.rider + group.deliveryFeeKobo;
     group.affiliateKobo = split.affiliate;
+    group.stateWelfareKobo = split.stateWelfare || 0;
+    group.reserveKobo = split.platformReserve || 0;
     group.platformKobo = split.platform + group.feeKobo;
     group.customerKobo = group.subtotalKobo + group.feeKobo + group.deliveryFeeKobo;
   });
@@ -135,7 +140,7 @@ export function buildOrderBreakdown({ config, productLines, serviceLines = [], a
 }
 
 /** What each party is credited when a group is released (OTP accepted). Sums to group.customerKobo. */
-export function entitlementsForGroup(group, { affiliateId, riderId }) {
+export function entitlementsForGroup(group, { affiliateId, riderId, accountState = null }) {
   const rows = [];
   if (group.merchantKobo > 0) rows.push({ account: "USER", userId: group.merchantId, kind: group.type === "SERVICE" ? "SERVICE_PAYOUT" : "MERCHANT_SALE", amountKobo: group.merchantKobo });
   if (group.riderKobo > 0) {
@@ -145,5 +150,15 @@ export function entitlementsForGroup(group, { affiliateId, riderId }) {
   if (group.affiliateKobo > 0 && affiliateId) rows.push({ account: "USER", userId: affiliateId, kind: "AFFILIATE_COMMISSION", amountKobo: group.affiliateKobo });
   const platform = group.platformKobo + (group.affiliateKobo > 0 && !affiliateId ? group.affiliateKobo : 0);
   if (platform > 0) rows.push({ account: "PLATFORM", userId: null, kind: "PLATFORM_REVENUE", amountKobo: platform });
+  let reserve = group.reserveKobo || 0;
+  const welfare = group.stateWelfareKobo || 0;
+  if (welfare > 0) {
+    if (MARKET_NODES.includes(accountState)) {
+      rows.push({ account: "PLATFORM", userId: null, kind: "STATE_WELFARE", amountKobo: welfare, accountState });
+    } else {
+      reserve += welfare;
+    }
+  }
+  if (reserve > 0) rows.push({ account: "PLATFORM", userId: null, kind: "PLATFORM_RESERVE", amountKobo: reserve });
   return rows;
 }

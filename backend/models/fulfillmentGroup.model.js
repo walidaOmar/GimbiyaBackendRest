@@ -42,6 +42,8 @@ const fulfillmentGroupSchema = new mongoose.Schema(
       riderKobo: { type: Number, default: 0 },
       affiliateKobo: { type: Number, default: 0 },
       platformKobo: { type: Number, default: 0 },
+      stateWelfareKobo: { type: Number, default: 0 },
+      reserveKobo: { type: Number, default: 0 },
       customerKobo: { type: Number, default: 0 },
     },
     settledAt: { type: Date, default: null },

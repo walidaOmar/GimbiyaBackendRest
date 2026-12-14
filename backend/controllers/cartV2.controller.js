@@ -310,6 +310,7 @@ export const checkoutV2 = async (req, res) => {
           baseKobo: g.baseKobo, listedKobo: g.listedKobo, serviceKobo: g.serviceKobo, poolKobo: g.poolKobo,
           feeKobo: g.feeKobo, deliveryFeeKobo: g.deliveryFeeKobo, merchantKobo: g.merchantKobo, riderKobo: g.riderKobo,
           affiliateKobo: g.affiliateKobo, platformKobo: g.platformKobo, customerKobo: g.customerKobo,
+          stateWelfareKobo: g.stateWelfareKobo || 0, reserveKobo: g.reserveKobo || 0,
         },
       }], { session });
       groupIds.push(group._id);
