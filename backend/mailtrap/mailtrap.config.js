@@ -1,14 +1,23 @@
 import { MailtrapClient } from "mailtrap";
 import dotenv from "dotenv";
+import { readMailConfig } from "./mailConfig.js";
+import { createMailer } from "./mailer.js";
 
 dotenv.config();
 
-export const mailtrapClient = new MailtrapClient({
-  endpoint: process.env.MAILTRAP_ENDPOINT,
-  token:    process.env.MAILTRAP_TOKEN,
+// All settings come from environment variables; see mailConfig.js for what each one means.
+const config = readMailConfig();
+
+const client = new MailtrapClient({
+  token:       config.token,
+  testInboxId: config.testInboxId, // only needed (and only used) in sandbox mode
+  accountId:   config.accountId,   // optional; silences an SDK warning in sandbox mode
 });
 
-export const sender = {
-  email: process.env.MAILTRAP_FROM_EMAIL || "noreply@gimbiyamall.com",
-  name:  process.env.MAILTRAP_FROM_NAME  || "Gimbiya Mall",
-};
+// Same `.send(mail)` call the rest of the app already uses; sandbox or live is decided inside.
+export const mailtrapClient = createMailer({ client, sandbox: config.sandbox });
+
+export const sender = config.sender;
+
+/** True when messages are captured in a test inbox instead of being delivered. */
+export const isMailSandbox = config.sandbox;

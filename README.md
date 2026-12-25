@@ -34,6 +34,7 @@ npm run dev
 |--------|-------|------|------|
 | POST | `/signup` | Public | `{ name, email, password, phone?, role?, assignedState? }` |
 | POST | `/verify-email` | Public | `{ code }` |
+| POST | `/resend-verification` | Public | `{ email }` |
 | POST | `/login` | Public | `{ email, password }` |
 | POST | `/logout` | Public | — |
 | POST | `/forgot-password` | Public | `{ email }` |

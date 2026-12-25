@@ -3,12 +3,12 @@ import crypto    from "crypto";
 
 import { generateTokenAndSetCookie } from "../utils/generateTokenAndSetCookie.js";
 import {
-  sendVerificationEmail,
-  sendWelcomeEmail,
   sendPasswordResetEmail,
   sendResetSuccessEmail,
 } from "../mailtrap/emails.js";
 import { User, NIGERIAN_STATES } from "../models/user.model.js";
+import { newVerificationFields, retryableExpiry } from "../policy/emailVerification.v1.js";
+import { deliverVerificationCode, deliverWelcomeEmail } from "../services/emailVerificationService.js";
 
 // ── SIGNUP ────────────────────────────────────────────────────────────────────
 // Public signup is limited to consumer accounts; elevated roles are provisioned internally.
@@ -36,7 +36,7 @@ export const signup = async (req, res) => {
     }
 
     const hashedPassword      = await bcryptjs.hash(password, 10);
-    const verificationToken   = String(crypto.randomInt(100000, 1000000));
+    const verification        = newVerificationFields(crypto.randomInt, Date.now()); // 6-digit code + expiry
 
     const user = new User({
       email:                        normalizedEmail,
@@ -45,18 +45,26 @@ export const signup = async (req, res) => {
       phone:                        phone || "",
       role:                         "buyer",
       assignedState:                assignedState || SIGNUP_NODES[0],
-      verificationToken,
-      verificationTokenExpiresAt:   Date.now() + 24 * 60 * 60 * 1000, // 24 hours
+      ...verification,
     });
 
     await user.save();
 
     generateTokenAndSetCookie(res, user._id);
-    await sendVerificationEmail(user.email, verificationToken);
+
+    // The account exists now, so an email outage must not make registration look like it failed.
+    const emailSent = await deliverVerificationCode(user.email, verification.verificationToken);
+    if (!emailSent) {
+      // Let the user request a new code immediately (see emailVerification.controller.js).
+      await User.updateOne({ _id: user._id }, { verificationTokenExpiresAt: retryableExpiry(Date.now()) });
+    }
 
     res.status(201).json({
       success: true,
-      message: "Account created successfully. Please check your email for your verification code.",
+      emailSent,
+      message: emailSent
+        ? "Account created successfully. Please check your email for your verification code."
+        : "Account created, but we could not send your verification code. Use Resend code.",
       user: {
         _id:           user._id,
         name:          user.name,
@@ -69,7 +77,12 @@ export const signup = async (req, res) => {
     });
   } catch (error) {
     console.error("[signup]", error);
-    res.status(500).json({ success: false, message: error.message });
+    // Two signups for one email at the same moment: treat the loser like any duplicate.
+    if (error?.code === 11000) {
+      return res.status(400).json({ success: false, message: "An account with this email already exists" });
+    }
+    // Never return internal error text to the client.
+    res.status(500).json({ success: false, message: "We could not create your account. Please try again." });
   }
 };
 
@@ -98,7 +111,8 @@ export const verifyEmail = async (req, res) => {
     user.verificationTokenExpiresAt    = undefined;
     await user.save();
 
-    await sendWelcomeEmail(user.email, user.name);
+    // Best effort: the account is verified already, so a mail outage must not make this request fail.
+    await deliverWelcomeEmail(user.email, user.name);
 
     res.status(200).json({
       success: true,

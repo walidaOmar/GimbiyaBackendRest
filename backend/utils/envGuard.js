@@ -1,3 +1,5 @@
+import { mailConfigProblems } from "../mailtrap/mailConfig.js";
+
 /**
  * Fails fast on a production deploy that is missing critical settings.
  * Fatal: JWT_SECRET, MONGODB_URI. Everything else only warns, so a missing optional
@@ -14,7 +16,10 @@ export function assertEnv() {
     process.exit(1);
   }
 
-  const warn = ["CORS_ALLOWED_ORIGINS", "CLIENT_URL", "MONNIFY_API_KEY", "MONNIFY_SECRET_KEY", "MONNIFY_CONTRACT_CODE", "MAILTRAP_TOKEN"]
+  const warn = ["CORS_ALLOWED_ORIGINS", "CLIENT_URL", "MONNIFY_API_KEY", "MONNIFY_SECRET_KEY", "MONNIFY_CONTRACT_CODE"]
     .filter((name) => !process.env[name]);
   if (warn.length) console.warn(`[env] WARNING: not set: ${warn.join(", ")}`);
+
+  // Mail problems (missing token, sandbox left on) only warn, so the site stays up, but they are loud.
+  for (const problem of mailConfigProblems()) console.warn(`[env] WARNING: ${problem}`);
 }
