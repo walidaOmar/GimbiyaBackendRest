@@ -39,10 +39,11 @@ const userSchema = new mongoose.Schema(
     isVerified: {
       type: Boolean, default: false,
     },
-    resetPasswordToken:      String,
+    resetPasswordToken:      { type: String, select: false },
     resetPasswordExpiresAt:  Date,
-    verificationToken:       String,
+    verificationToken:       { type: String, select: false },
     verificationTokenExpiresAt: Date,
+    authVersion:             { type: Number, default: 0, min: 0 },
 
     // ── GIMBIYA MALL EXTENSIONS ──────────────────────────────────────────────
     role: {

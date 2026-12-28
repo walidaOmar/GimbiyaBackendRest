@@ -100,7 +100,7 @@ export const verifyEmail = async (req, res) => {
       email:                      String(email).toLowerCase(),
       verificationToken:          String(code),
       verificationTokenExpiresAt: { $gt: Date.now() },
-    });
+    }).select("+verificationToken");
 
     if (!user) {
       return res.status(400).json({ success: false, message: "Invalid or expired verification code" });
