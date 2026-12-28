@@ -9,7 +9,8 @@
     "dev": "NODE_ENV=development nodemon backend/index.js",
     "start": "NODE_ENV=production node backend/index.js",
     "seed": "node backend/seeds/seedMarketplace.js",
-    "test": "node backend/tests/pricing.v1.test.mjs && node backend/tests/pricing.d20.test.mjs && node backend/tests/storeAccess.test.mjs && node backend/tests/revenueConfig.d20.test.mjs && node backend/tests/emailVerification.test.mjs && node backend/tests/userTokenVisibility.test.mjs && node backend/tests/authentication.test.mjs && node backend/tests/mailConfig.test.mjs && node backend/tests/mailer.test.mjs",
+    "test": "node backend/tests/pricing.v1.test.mjs && node backend/tests/pricing.d20.test.mjs && node backend/tests/storeAccess.test.mjs && node backend/tests/revenueConfig.d20.test.mjs && node backend/tests/emailVerification.test.mjs && node backend/tests/userTokenVisibility.test.mjs && node backend/tests/authentication.test.mjs && node backend/tests/passwordReset.test.mjs && node backend/tests/mailConfig.test.mjs && node backend/tests/mailer.test.mjs",
+    "test:password-reset:db": "node backend/tests/passwordReset.mongo.test.mjs",
     "mail:test": "node backend/scripts/sendTestEmail.js"
   },
   "dependencies": {

@@ -1,8 +1,11 @@
 import jwt from "jsonwebtoken";
 import { getJwtSecret } from "./jwtSecret.js";
 
-export const generateTokenAndSetCookie = (res, userId) => {
-  const token = jwt.sign({ userId }, getJwtSecret(), {
+export const generateTokenAndSetCookie = (res, user) => {
+  const token = jwt.sign({
+    userId: user._id,
+    authVersion: user.authVersion ?? 0,
+  }, getJwtSecret(), {
     expiresIn: "7d",
   });
 

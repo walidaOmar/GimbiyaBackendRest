@@ -28,6 +28,9 @@ export const verifyToken = async (req, res, next) => {
     if (!user || !user.isActive) {
       return res.status(401).json({ success: false, message: "Unauthorized — account not found or inactive" });
     }
+    if ((decoded.authVersion ?? 0) !== (user.authVersion ?? 0)) {
+      return res.status(401).json({ success: false, message: "Unauthorized — token expired or invalid" });
+    }
 
     req.userId = decoded.userId;
     req.user = user;
@@ -52,7 +55,7 @@ export const optionalVerifyToken = async (req, res, next) => {
     const user = decoded?.userId
       ? await User.findById(decoded.userId).select("-password")
       : null;
-    if (user?.isActive) {
+    if (user?.isActive && (decoded.authVersion ?? 0) === (user.authVersion ?? 0)) {
       req.userId = decoded.userId;
       req.user = user;
       req.userRole = user.role;

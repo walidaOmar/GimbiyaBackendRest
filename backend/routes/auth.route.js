@@ -4,10 +4,9 @@ import {
   verifyEmail,
   login,
   logout,
-  forgotPassword,
-  resetPassword,
   checkAuth,
 } from "../controllers/auth.controller.js";
+import { forgotPassword, resetPassword } from "../controllers/passwordReset.controller.js";
 import { resendVerification } from "../controllers/emailVerification.controller.js";
 import { verifyToken }  from "../middleware/verifyToken.js";
 import { authLimiter }  from "../middleware/rateLimiter.js";
