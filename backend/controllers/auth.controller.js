@@ -50,8 +50,6 @@ export const signup = async (req, res) => {
 
     await user.save();
 
-    generateTokenAndSetCookie(res, user._id);
-
     // The account exists now, so an email outage must not make registration look like it failed.
     const emailSent = await deliverVerificationCode(user.email, verification.verificationToken);
     if (!emailSent) {
@@ -138,11 +136,11 @@ export const login = async (req, res) => {
   const { email, password } = req.body;
 
   try {
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !email.trim() || !password) {
       return res.status(400).json({ success: false, message: "Email and password are required" });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase() });
+    const user = await User.findOne({ email: email.toLowerCase().trim() });
     if (!user) {
       return res.status(400).json({ success: false, message: "Invalid credentials" });
     }
@@ -154,6 +152,15 @@ export const login = async (req, res) => {
     const isPasswordValid = await bcryptjs.compare(password, user.password);
     if (!isPasswordValid) {
       return res.status(400).json({ success: false, message: "Invalid credentials" });
+    }
+
+    if (!user.isVerified) {
+      return res.status(403).json({
+        success: false,
+        code: "EMAIL_VERIFICATION_REQUIRED",
+        message: "Please verify your email before logging in.",
+        email: user.email,
+      });
     }
 
     generateTokenAndSetCookie(res, user._id);
@@ -176,7 +183,7 @@ export const login = async (req, res) => {
     });
   } catch (error) {
     console.error("[login]", error);
-    res.status(500).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: "Something went wrong. Please try again." });
   }
 };
 
