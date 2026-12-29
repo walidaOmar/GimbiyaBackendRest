@@ -6,6 +6,7 @@ import { listingPrice, productBaseKobo } from "../utils/productPricing.js";
 import { tiersForViewer, VIEWER_LABEL, TIER_FOR_BUSINESS } from "../policy/marketVisibility.v1.js";
 import { effectiveTier, priceEditWaitHours } from "../policy/entitlements.v1.js";
 import { enforceCap } from "../services/subscriptionService.js";
+import { BUSINESS_CLASSIFICATION, businessSectorForStore, classificationSummary, validateClassification } from "../config/businessClassification.js";
 
 const VALID_STATES = ["Ado bayero mall", "Tafawa balewa refinery", "Sardauna market"];
 const FLOORS = ["LEVEL_1", "LEVEL_2"];
@@ -36,8 +37,8 @@ export const getCatalog = async (req, res) => {
     if (req.query.marketTier && allowedTiers.includes(req.query.marketTier)) filter.marketTier = req.query.marketTier;
     if (assignedState) filter.assignedState = assignedState;
     if (buildingFloor && FLOORS.includes(buildingFloor)) filter.buildingFloor = buildingFloor;
-    const cat = categorySlug || category;
-    if (cat) filter.categorySlug = String(cat);
+    if (category) filter.category = String(category);
+    else if (categorySlug) filter.categorySlug = String(categorySlug);
 
     const term = String(searchQuery || search || "").trim().slice(0, 80);
     if (term) filter.name = { $regex: escapeRegex(term), $options: "i" };
@@ -56,7 +57,7 @@ export const getCatalog = async (req, res) => {
     const facetFilter = { isActive: true, stock: { $gt: 0 }, marketTier: { $in: allowedTiers }, ...(assignedState ? { assignedState } : {}) };
     const [products, total, categories] = await Promise.all([
       Product.find(filter)
-        .select("name descriptionText priceKobo stock unit categorySlug buildingFloor imageUrls averageRating soldCount assignedState marketTier minimumOrderQuantity bulkPricingTiers wholesaleOnly store merchantId")
+        .select("name descriptionText priceKobo stock unit category categorySlug subcategory buildingFloor imageUrls averageRating soldCount assignedState marketTier minimumOrderQuantity bulkPricingTiers wholesaleOnly store merchantId")
         .populate("store", "businessName businessType")
         .sort(order).skip((page - 1) * limit).limit(limit).lean(),
       Product.countDocuments(filter),
@@ -78,6 +79,26 @@ export const getCatalog = async (req, res) => {
   } catch (error) {
     console.error("[getCatalog]", error);
     res.status(500).json({ success: false, message: "Could not load the marketplace" });
+  }
+};
+
+export const getProductCategories = (req, res) => {
+  res.status(200).json({ success: true, categories: classificationSummary() });
+};
+
+export const getMerchantProductCategories = async (req, res) => {
+  try {
+    const store = await Store.findOne({ businessOwnerId: req.userId, verificationStatus: "VERIFIED" })
+      .select("businessSector businessType").lean();
+    if (!store) return res.status(403).json({ success: false, message: "Your store must be verified before you can list products." });
+    if (store.businessType === "service_provider") {
+      return res.status(403).json({ success: false, message: "Service providers publish services, not products." });
+    }
+    const sector = businessSectorForStore(store);
+    if (!sector) return res.status(403).json({ success: false, message: "Your verified store must have a valid product business sector." });
+    res.status(200).json({ success: true, sector, categories: BUSINESS_CLASSIFICATION[sector] });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Could not load product categories" });
   }
 };
 
@@ -104,7 +125,7 @@ export const getProduct = async (req, res) => {
 // ── PUBLISH LISTING (business owner) ──────────────────────────────────────────
 export const publishListing = async (req, res) => {
   try {
-    const { name, descriptionText, initialStock, categorySlug, imageUrls, minimumOrderQuantity, bulkPricingTiers, unit } = req.body;
+    const { name, descriptionText, initialStock, category, subcategory, imageUrls, minimumOrderQuantity, bulkPricingTiers, unit } = req.body;
     // basePriceKobo is the new field; priceKobo is still accepted from old clients and is treated as the base too.
     const baseKobo = Number(req.body.basePriceKobo ?? req.body.priceKobo);
 
@@ -114,8 +135,14 @@ export const publishListing = async (req, res) => {
       return res.status(403).json({ success: false, message: "Service providers publish services, not products." });
     }
 
-    if (!name || String(name).trim().length < 3 || !categorySlug || initialStock === undefined) {
-      return res.status(400).json({ success: false, message: "name, a base price, initialStock and categorySlug are required" });
+    const sector = businessSectorForStore(store);
+    if (!sector) return res.status(403).json({ success: false, message: "Your verified store must have a valid product business sector." });
+
+    if (!name || String(name).trim().length < 3 || !category || !subcategory || initialStock === undefined) {
+      return res.status(400).json({ success: false, message: "name, a base price, initialStock, category and subcategory are required" });
+    }
+    if (!validateClassification(sector, category, subcategory).valid) {
+      return res.status(400).json({ success: false, message: "Invalid category or subcategory for your verified store's business sector." });
     }
     if (!Number.isInteger(baseKobo) || baseKobo < 1) {
       return res.status(400).json({ success: false, message: "The base price must be a positive whole number of kobo" });
@@ -139,7 +166,7 @@ export const publishListing = async (req, res) => {
     const product = await Product.create({
       name: String(name).trim(), descriptionText: String(descriptionText || "").slice(0, 2000),
       basePriceKobo: baseKobo, priceKobo, commissionPct,
-      stock, categorySlug: String(categorySlug), category: String(categorySlug),
+      stock, categorySlug: String(category), category: String(category), subcategory: String(subcategory),
       merchantId: req.userId, merchant: req.userId, store: store._id,
       assignedState: store.primaryState, buildingFloor: floor, marketTier,
       imageUrls: Array.isArray(imageUrls) ? imageUrls.slice(0, 8).map(String) : [],
@@ -153,11 +180,96 @@ export const publishListing = async (req, res) => {
       success: true,
       message: `"${product.name}" is live in ${store.primaryState}`,
       productId: product._id,
+      category: product.category, subcategory: product.subcategory,
       basePriceKobo: baseKobo, priceKobo, commissionPct,
     });
   } catch (error) {
     console.error("[publishListing]", error);
     res.status(500).json({ success: false, message: "Could not publish the listing" });
+  }
+};
+
+export const updateProduct = async (req, res) => {
+  try {
+    const editableFields = ["name", "descriptionText", "imageUrls", "category", "subcategory", "unit"];
+    const keys = Object.keys(req.body || {});
+    if (keys.some((key) => !editableFields.includes(key))) {
+      return res.status(400).json({ success: false, message: "Only name, descriptionText, imageUrls, category, subcategory, and unit can be edited." });
+    }
+    if (keys.length === 0) return res.status(400).json({ success: false, message: "At least one editable field is required." });
+
+    const product = await Product.findOne({ _id: req.params.id, merchantId: req.userId });
+    if (!product) return res.status(404).json({ success: false, message: "Product not found" });
+
+    if (req.body.name !== undefined) {
+      if (typeof req.body.name !== "string" || req.body.name.trim().length < 3 || req.body.name.trim().length > 200) {
+        return res.status(400).json({ success: false, message: "name must be a string from 3 to 200 characters" });
+      }
+      product.name = req.body.name.trim();
+    }
+    if (req.body.descriptionText !== undefined) {
+      if (typeof req.body.descriptionText !== "string" || req.body.descriptionText.length > 2000) {
+        return res.status(400).json({ success: false, message: "descriptionText must be a string of at most 2000 characters" });
+      }
+      product.descriptionText = req.body.descriptionText;
+    }
+    if (req.body.imageUrls !== undefined) {
+      if (!Array.isArray(req.body.imageUrls) || req.body.imageUrls.length > 8 || req.body.imageUrls.some((url) => typeof url !== "string")) {
+        return res.status(400).json({ success: false, message: "imageUrls must be an array of at most 8 strings" });
+      }
+      product.imageUrls = req.body.imageUrls;
+    }
+    if (req.body.unit !== undefined) {
+      if (typeof req.body.unit !== "string" || !req.body.unit.trim() || req.body.unit.trim().length > 20) {
+        return res.status(400).json({ success: false, message: "unit must be a non-empty string of at most 20 characters" });
+      }
+      product.unit = req.body.unit.trim();
+    }
+    if (req.body.category !== undefined || req.body.subcategory !== undefined) {
+      const store = await Store.findOne({ businessOwnerId: req.userId, verificationStatus: "VERIFIED" })
+        .select("businessSector businessType").lean();
+      if (!store) return res.status(403).json({ success: false, message: "Your store must be verified before you can edit product categories." });
+      if (store.businessType === "service_provider") {
+        return res.status(403).json({ success: false, message: "Service providers publish services, not products." });
+      }
+      const sector = businessSectorForStore(store);
+      const nextCategory = req.body.category ?? product.category;
+      const nextSubcategory = req.body.subcategory ?? product.subcategory;
+      if (!sector) return res.status(403).json({ success: false, message: "Your verified store must have a valid product business sector." });
+      if (!validateClassification(sector, nextCategory, nextSubcategory).valid) {
+        return res.status(400).json({ success: false, message: "Invalid category or subcategory for your verified store's business sector." });
+      }
+      product.category = nextCategory;
+      product.categorySlug = nextCategory;
+      product.subcategory = nextSubcategory;
+    }
+
+    await product.save();
+    res.status(200).json({
+      success: true,
+      product: {
+        _id: product._id, name: product.name, descriptionText: product.descriptionText,
+        imageUrls: product.imageUrls, category: product.category,
+        subcategory: product.subcategory, unit: product.unit,
+      },
+    });
+  } catch (error) {
+    console.error("[updateProduct]", error);
+    res.status(500).json({ success: false, message: "Could not update the product" });
+  }
+};
+
+export const archiveProduct = async (req, res) => {
+  try {
+    const product = await Product.findOneAndUpdate(
+      { _id: req.params.id, merchantId: req.userId },
+      { $set: { isActive: false } },
+      { new: true }
+    );
+    if (!product) return res.status(404).json({ success: false, message: "Product not found" });
+    res.status(200).json({ success: true, message: "Product archived", productId: product._id, isActive: false });
+  } catch (error) {
+    res.status(500).json({ success: false, message: "Could not archive the product" });
   }
 };
 
@@ -222,9 +334,16 @@ export const updatePrice = async (req, res) => {
 export const toggleActive = async (req, res) => {
   try {
     if (typeof req.body.isActive !== "boolean") return res.status(400).json({ success: false, message: "isActive must be true or false" });
-    const product = await Product.findOneAndUpdate({ _id: req.params.id, merchantId: req.userId }, { isActive: req.body.isActive }, { new: true });
+    if (req.body.isActive) {
+      return res.status(400).json({ success: false, message: "Archived products cannot be reactivated" });
+    }
+    const product = await Product.findOneAndUpdate(
+      { _id: req.params.id, merchantId: req.userId },
+      { $set: { isActive: false } },
+      { new: true }
+    );
     if (!product) return res.status(404).json({ success: false, message: "Product not found" });
-    res.status(200).json({ success: true, isActive: product.isActive });
+    res.status(200).json({ success: true, message: "Product archived", isActive: false });
   } catch (error) {
     res.status(500).json({ success: false, message: "Could not update the product" });
   }

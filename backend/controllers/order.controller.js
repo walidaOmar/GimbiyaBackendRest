@@ -227,7 +227,7 @@ export const checkout = async (req, res) => {
       // 4a. Atomically decrement stock with $gte guard — unchanged, already correct across multiple merchants
       for (const item of pricedItems) {
         const result = await Product.findOneAndUpdate(
-          { _id: item.productId, stock: { $gte: item.quantity } },
+          { _id: item.productId, isActive: true, stock: { $gte: item.quantity } },
           { $inc: { stock: -item.quantity, soldCount: item.quantity } },
           { session, new: true }
         );

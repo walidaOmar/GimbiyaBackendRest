@@ -8,6 +8,10 @@ import {
   toggleActive,
   restock,
   getPricingInfo,
+  getProductCategories,
+  getMerchantProductCategories,
+  updateProduct,
+  archiveProduct,
 } from "../controllers/product.controller.js";
 import { getMerchantAnalytics, getMerchantAnalyticsV2, getSettlementLedger } from "../controllers/merchant.controller.js";
 import { optionalVerifyToken, verifyToken, requireRole, requireVerified } from "../middleware/verifyToken.js";
@@ -18,6 +22,8 @@ const router = express.Router();
 // GET /api/products?assignedState=Tafawa%20balewa%20refinery&buildingFloor=LEVEL_1&page=1&limit=20
 router.get("/",     optionalVerifyToken, getCatalog);
 router.get("/pricing-info", optionalVerifyToken, getPricingInfo);
+router.get("/categories", getProductCategories);
+router.get("/merchant/categories", verifyToken, requireRole("business_owner"), getMerchantProductCategories);
 router.get("/:id",  optionalVerifyToken, getProduct);
 
 // ── MERCHANT ──────────────────────────────────────────────────────────────────
@@ -41,6 +47,20 @@ router.patch(
   verifyToken,
   requireRole("business_owner"),
   updatePrice
+);
+
+router.patch(
+  "/:id",
+  verifyToken,
+  requireRole("business_owner"),
+  updateProduct
+);
+
+router.delete(
+  "/:id",
+  verifyToken,
+  requireRole("business_owner"),
+  archiveProduct
 );
 
 router.post(

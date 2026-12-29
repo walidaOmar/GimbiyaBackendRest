@@ -82,6 +82,14 @@ export const marketTierForBusinessType = (businessType) => ({
   manufacturer: "manufacturing",
 }[businessType] || "consumer");
 
+export const businessSectorForStore = (store = {}) => {
+  const sector = String(store.businessSector || "").toLowerCase();
+  if (Object.hasOwn(BUSINESS_CLASSIFICATION, sector)) return sector;
+  return Object.keys(BUSINESS_CLASSIFICATION).find(
+    (candidate) => businessTypeForSector(candidate) === store.businessType
+  ) || null;
+};
+
 export const validateClassification = (businessSector, primaryCategory, secondarySubcategory) => {
   const categories = BUSINESS_CLASSIFICATION[businessSector];
   const category = categories?.find((item) => item.name === primaryCategory);

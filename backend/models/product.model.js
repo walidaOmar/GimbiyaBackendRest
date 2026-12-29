@@ -26,6 +26,7 @@ const productSchema = new mongoose.Schema(
 
     categorySlug:  { type: String, required: true, index: true },
     category:      { type: String, default: null, trim: true },
+    subcategory:   { type: String, default: null, trim: true },
     merchantId:    { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     merchant:      { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     store:         { type: mongoose.Schema.Types.ObjectId, ref: "Store", default: null },
