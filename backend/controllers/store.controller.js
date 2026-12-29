@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import bcryptjs from "bcryptjs";
+import { isValidPassword, passwordLengthMessage } from "../policy/password.v1.js";
 import crypto from "crypto";
 import { Store } from "../models/store.model.js";
 import { canViewFullStore, publicStoreView, canListStaff, staffStateFilter } from "../policy/storeAccess.v1.js";
@@ -239,6 +240,11 @@ export const approveStoreRequest = async (req, res) => {
   try {
     const { requestId } = req.params;
     const { initialPassword } = req.body;
+
+    if (initialPassword !== undefined && initialPassword !== null && !isValidPassword(initialPassword)) {
+      await session.abortTransaction();
+      return res.status(400).json({ success: false, message: passwordLengthMessage });
+    }
 
     const request = await StoreOnboardingRequest.findById(requestId).session(session);
     if (!request) {

@@ -4,6 +4,7 @@ import {
   businessSectorForStore,
   validateClassification,
 } from "../config/businessClassification.js";
+import { normalizeClassification } from "../policy/classificationParity.v1.js";
 
 assert.equal(businessSectorForStore({ businessSector: "retail", businessType: "manufacturer" }), "retail");
 assert.equal(businessSectorForStore({ businessType: "wholesaler" }), "wholesale");
@@ -20,4 +21,14 @@ for (const [sector, categories] of Object.entries(BUSINESS_CLASSIFICATION)) {
 }
 
 assert.equal(validateClassification("retail", "Bulk Food & Ingredient Distribution", "Grains & Commodity Wholesalers").valid, false);
+
+const frontendClassification = Object.entries(BUSINESS_CLASSIFICATION).map(([sector, categories]) => ({
+  sector: sector.toUpperCase(),
+  categories,
+}));
+assert.deepEqual(
+  normalizeClassification(frontendClassification),
+  normalizeClassification(BUSINESS_CLASSIFICATION)
+);
+
 console.log("product classification tests passed");

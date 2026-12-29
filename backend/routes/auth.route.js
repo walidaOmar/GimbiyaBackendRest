@@ -9,18 +9,25 @@ import {
 import { forgotPassword, resetPassword } from "../controllers/passwordReset.controller.js";
 import { resendVerification } from "../controllers/emailVerification.controller.js";
 import { verifyToken }  from "../middleware/verifyToken.js";
-import { authLimiter }  from "../middleware/rateLimiter.js";
+import {
+  signupLimiter,
+  loginLimiter,
+  verifyEmailLimiter,
+  resendVerificationLimiter,
+  forgotPasswordLimiter,
+  resetPasswordLimiter,
+} from "../middleware/rateLimiter.js";
 
 const router = express.Router();
 
 // Public routes
-router.post("/signup",        authLimiter, signup);
-router.post("/verify-email",  authLimiter, verifyEmail);
-router.post("/resend-verification", authLimiter, resendVerification);
-router.post("/login",         authLimiter, login);
+router.post("/signup",        signupLimiter, signup);
+router.post("/verify-email",  verifyEmailLimiter, verifyEmail);
+router.post("/resend-verification", resendVerificationLimiter, resendVerification);
+router.post("/login",         loginLimiter, login);
 router.post("/logout",        logout);
-router.post("/forgot-password", authLimiter, forgotPassword);
-router.post("/reset-password/:token", authLimiter, resetPassword);
+router.post("/forgot-password", forgotPasswordLimiter, forgotPassword);
+router.post("/reset-password/:token", resetPasswordLimiter, resetPassword);
 
 // Protected — requires valid JWT cookie
 router.get("/check-auth", verifyToken, checkAuth);

@@ -4,6 +4,7 @@ import crypto    from "crypto";
 import { generateTokenAndSetCookie } from "../utils/generateTokenAndSetCookie.js";
 import { User, NIGERIAN_STATES } from "../models/user.model.js";
 import { newVerificationFields, retryableExpiry } from "../policy/emailVerification.v1.js";
+import { isValidPassword, passwordLengthMessage } from "../policy/password.v1.js";
 import { deliverVerificationCode, deliverWelcomeEmail } from "../services/emailVerificationService.js";
 
 // ── SIGNUP ────────────────────────────────────────────────────────────────────
@@ -18,8 +19,8 @@ export const signup = async (req, res) => {
       return res.status(400).json({ success: false, message: "Name, email, and password are required" });
     }
 
-    if (password.length < 6) {
-      return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
+    if (!isValidPassword(password)) {
+      return res.status(400).json({ success: false, message: passwordLengthMessage });
     }
     if (assignedState && (typeof assignedState !== "string" || !SIGNUP_NODES.includes(assignedState))) {
       return res.status(400).json({ success: false, message: "Please choose a valid market" });

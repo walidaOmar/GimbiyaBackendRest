@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import bcryptjs from "bcryptjs";
+import { isValidPassword, passwordLengthMessage } from "../policy/password.v1.js";
 import { Invite } from "../models/invite.model.js";
 import { User, NIGERIAN_STATES } from "../models/user.model.js";
 import { Store } from "../models/store.model.js";
@@ -275,8 +276,8 @@ export const previewInvite = async (req, res) => {
 export const acceptInvite = async (req, res) => {
   const { password, name, phone, residentState } = req.body || {};
   try {
-    if (!password || String(password).length < 8) {
-      return res.status(400).json({ success: false, message: "Password must be at least 8 characters" });
+    if (!isValidPassword(password)) {
+      return res.status(400).json({ success: false, message: passwordLengthMessage });
     }
 
     const preview = await findOpenInvite(req.params.token).lean();

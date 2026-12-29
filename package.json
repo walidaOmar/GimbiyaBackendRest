@@ -9,7 +9,7 @@
     "dev": "NODE_ENV=development nodemon backend/index.js",
     "start": "NODE_ENV=production node backend/index.js",
     "seed": "node backend/seeds/seedMarketplace.js",
-    "test": "node backend/tests/pricing.v1.test.mjs && node backend/tests/pricing.d20.test.mjs && node backend/tests/storeAccess.test.mjs && node backend/tests/productClassification.test.mjs && node backend/tests/revenueConfig.d20.test.mjs && node backend/tests/emailVerification.test.mjs && node backend/tests/userTokenVisibility.test.mjs && node backend/tests/authentication.test.mjs && node backend/tests/passwordReset.test.mjs && node backend/tests/mailConfig.test.mjs && node backend/tests/mailer.test.mjs",
+    "test": "node backend/tests/pricing.v1.test.mjs && node backend/tests/pricing.d20.test.mjs && node backend/tests/storeAccess.test.mjs && node backend/tests/productClassification.test.mjs && node backend/tests/revenueConfig.d20.test.mjs && node backend/tests/emailVerification.test.mjs && node backend/tests/userTokenVisibility.test.mjs && node backend/tests/authentication.test.mjs && node backend/tests/passwordReset.test.mjs && node backend/tests/rateLimiter.test.mjs && node backend/tests/mailConfig.test.mjs && node backend/tests/mailer.test.mjs",
     "test:products:db": "node backend/tests/productManagement.mongo.test.mjs",
     "preview:product-category-migration": "node backend/scripts/previewProductCategoryMigration.js",
     "check:classification": "node backend/scripts/checkClassificationParity.js",

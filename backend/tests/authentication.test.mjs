@@ -37,11 +37,31 @@ try {
     const response = makeResponse();
 
     await signup({
-      body: { email: " person@example.com ", password: "pass123", name: "Person" },
+      body: { email: " person@example.com ", password: "pass1234", name: "Person" },
     }, response);
 
     assert.equal(response.statusCode, 201);
     assert.equal(response.cookies.length, 0);
+  }
+
+  {
+    let lookupCalled = false;
+    User.findOne = async () => {
+      lookupCalled = true;
+      return null;
+    };
+    const response = makeResponse();
+
+    await signup({
+      body: { email: "person@example.com", password: "pass123", name: "Person" },
+    }, response);
+
+    assert.equal(response.statusCode, 400);
+    assert.deepEqual(response.body, {
+      success: false,
+      message: "Password must be at least 8 characters",
+    });
+    assert.equal(lookupCalled, false);
   }
 
   const passwordHash = await bcryptjs.hash("correct-password", 4);

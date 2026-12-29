@@ -3,6 +3,7 @@ import crypto from "crypto";
 
 import { sendPasswordResetEmail, sendResetSuccessEmail } from "../mailtrap/emails.js";
 import { User } from "../models/user.model.js";
+import { isValidPassword, passwordLengthMessage } from "../policy/password.v1.js";
 
 const RESET_LINK_TTL_MS = 15 * 60 * 1000;
 const FORGOT_PASSWORD_REPLY = {
@@ -44,8 +45,8 @@ export const resetPassword = async (req, res) => {
   const { password } = req.body;
 
   try {
-    if (typeof password !== "string" || password.length < 8) {
-      return res.status(400).json({ success: false, message: "Password must be at least 8 characters" });
+    if (!isValidPassword(password)) {
+      return res.status(400).json({ success: false, message: passwordLengthMessage });
     }
     if (typeof token !== "string" || !token) {
       return res.status(400).json({ success: false, message: "Invalid or expired reset token" });

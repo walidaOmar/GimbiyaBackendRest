@@ -147,7 +147,7 @@ try {
       updateCalled = true;
       return null;
     };
-    const response = await resetRequest("valid-reset-token", "short7");
+    const response = await resetRequest("valid-reset-token", "short77");
     assert.equal(response.statusCode, 400);
     assert.equal(updateCalled, false);
   }
@@ -239,6 +239,7 @@ try {
         _id: "000000000000000000000001",
         authVersion: 1,
         isActive: true,
+        isVerified: true,
       }),
     });
     const response = makeResponse();
@@ -252,6 +253,38 @@ try {
     assert.equal(nextCalled, false);
 
     const optionalReq = { cookies: { token: oldSessionToken }, headers: {} };
+    await optionalVerifyToken(optionalReq, makeResponse(), () => { nextCalled = true; });
+    assert.equal(optionalReq.user, undefined);
+    assert.equal(nextCalled, true);
+  }
+
+  {
+    const unverifiedSessionResponse = makeResponse();
+    generateTokenAndSetCookie(unverifiedSessionResponse, {
+      _id: "000000000000000000000002",
+      authVersion: 0,
+    });
+    User.findById = () => ({
+      select: async () => ({
+        _id: "000000000000000000000002",
+        authVersion: 0,
+        isActive: true,
+        isVerified: false,
+      }),
+    });
+
+    const response = makeResponse();
+    let nextCalled = false;
+    await verifyToken(
+      { cookies: { token: unverifiedSessionResponse.cookies[0][1] }, headers: {} },
+      response,
+      () => { nextCalled = true; }
+    );
+    assert.equal(response.statusCode, 403);
+    assert.equal(response.body.code, "EMAIL_VERIFICATION_REQUIRED");
+    assert.equal(nextCalled, false);
+
+    const optionalReq = { cookies: { token: unverifiedSessionResponse.cookies[0][1] }, headers: {} };
     await optionalVerifyToken(optionalReq, makeResponse(), () => { nextCalled = true; });
     assert.equal(optionalReq.user, undefined);
     assert.equal(nextCalled, true);
